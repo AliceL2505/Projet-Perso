@@ -605,19 +605,27 @@ document.getElementById("recurringList").addEventListener("click", (e) => {
 function renderDashboard() {
   const txs = transactionsForMonth(currentMonth);
 
-  let income = 0, expense = 0, saved = 0;
+  let income = 0, salaryIncome = 0, expense = 0, saved = 0;
   const netByCat = {};
 
   txs.forEach(t => {
     const cat = catById(t.categoryId);
     if (!cat) return;
     netByCat[cat.id] = (netByCat[cat.id] || 0) + t.amount;
-    if (t.amount >= 0) income += t.amount;
-    else expense += -t.amount;
+    if (t.amount >= 0) {
+      income += t.amount;
+      // La case "Revenus" du tableau de bord ne doit refléter que le salaire du
+      // mois, pas les autres opérations ajoutées en "revenu" (primes, dons,
+      // remboursements...) — celles-ci restent bien comptées ailleurs (Reste à
+      // vivre, catégories) mais ne gonflent plus ce chiffre-là.
+      if (cat.id === "salaire" || cat.id === "louise_salaire") salaryIncome += t.amount;
+    } else {
+      expense += -t.amount;
+    }
     if (cat.id === "epargne" || cat.id === "epargne_tf") saved += -t.amount;
   });
 
-  animateKpi("kpiIncome", income, money);
+  animateKpi("kpiIncome", salaryIncome, money);
   animateKpi("kpiExpense", expense, money);
   animateKpi("kpiRemaining", income - expense, moneyRemaining);
   document.getElementById("kpiRemainingCard").classList.toggle("is-negative", (income - expense) < 0);
