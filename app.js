@@ -627,8 +627,10 @@ function renderDashboard() {
 
   animateKpi("kpiIncome", salaryIncome, money);
   animateKpi("kpiExpense", expense, money);
-  animateKpi("kpiRemaining", income - expense, moneyRemaining);
-  document.getElementById("kpiRemainingCard").classList.toggle("is-negative", (income - expense) < 0);
+  // "Reste à vivre" = Revenus (salaire, voir kpiIncome ci-dessus) − Dépenses,
+  // pour rester cohérent avec ce qu'affiche la case "Revenus".
+  animateKpi("kpiRemaining", salaryIncome - expense, moneyRemaining);
+  document.getElementById("kpiRemainingCard").classList.toggle("is-negative", (salaryIncome - expense) < 0);
 
   document.getElementById("kpi4Label").childNodes[0].textContent = "Solde compte courant";
   const soldeCourant = computeMonthlyTrackingGrandTotal();
