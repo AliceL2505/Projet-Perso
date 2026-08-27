@@ -605,7 +605,8 @@ document.getElementById("recurringList").addEventListener("click", (e) => {
 function renderDashboard() {
   const txs = transactionsForMonth(currentMonth);
 
-  let income = 0, salaryIncome = 0, expense = 0, saved = 0;
+  let income = 0, salaryIncome = 0, expense = 0, restVivreExpense = 0, saved = 0;
+  const parentsDeviceId = findSavingsDeviceIdByName("Parents");
   const netByCat = {};
 
   txs.forEach(t => {
@@ -621,6 +622,10 @@ function renderDashboard() {
       if (cat.id === "salaire" || cat.id === "louise_salaire") salaryIncome += t.amount;
     } else {
       expense += -t.amount;
+      // Le "Reste à vivre" ne doit pas être réduit par les opérations vers le
+      // dispositif d'épargne "Parents" : ce n'est pas une dépense, l'argent est
+      // simplement mis de côté. La case "Dépenses", elle, continue de tout compter.
+      if (!parentsDeviceId || t.savingsDeviceId !== parentsDeviceId) restVivreExpense += -t.amount;
     }
     if (cat.id === "epargne" || cat.id === "epargne_tf") saved += -t.amount;
   });
@@ -628,9 +633,9 @@ function renderDashboard() {
   animateKpi("kpiIncome", salaryIncome, money);
   animateKpi("kpiExpense", expense, money);
   // "Reste à vivre" = Revenus (salaire, voir kpiIncome ci-dessus) − Dépenses,
-  // pour rester cohérent avec ce qu'affiche la case "Revenus".
-  animateKpi("kpiRemaining", salaryIncome - expense, moneyRemaining);
-  document.getElementById("kpiRemainingCard").classList.toggle("is-negative", (salaryIncome - expense) < 0);
+  // hors opérations vers l'épargne "Parents" (voir restVivreExpense ci-dessus).
+  animateKpi("kpiRemaining", salaryIncome - restVivreExpense, moneyRemaining);
+  document.getElementById("kpiRemainingCard").classList.toggle("is-negative", (salaryIncome - restVivreExpense) < 0);
 
   document.getElementById("kpi4Label").childNodes[0].textContent = "Solde compte courant";
   const soldeCourant = computeMonthlyTrackingGrandTotal();
@@ -912,6 +917,17 @@ function deviceLabel(deviceKey) {
   if (deviceKey === "doca") return "DOCA";
   const d = (state.savingsDevices || []).find(dv => dv.id === deviceKey);
   return d ? d.name : null;
+}
+
+// Retrouve l'identifiant d'un dispositif d'épargne à partir de son nom (utilisé
+// pour exclure les opérations vers un dispositif donné, ex. "Parents", du calcul
+// du "Reste à vivre"). Insensible à la casse/aux espaces.
+function findSavingsDeviceIdByName(name) {
+  const target = name.trim().toLowerCase();
+  const builtIn = ["la", "vie", "doca"].find(k => (deviceLabel(k) || "").toLowerCase() === target);
+  if (builtIn) return builtIn;
+  const custom = (state.savingsDevices || []).find(dv => (dv.name || "").trim().toLowerCase() === target);
+  return custom ? custom.id : null;
 }
 
 let editingTxId = null;
