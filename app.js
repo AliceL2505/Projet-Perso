@@ -606,12 +606,12 @@ function renderDashboard() {
   const txs = transactionsForMonth(currentMonth);
 
   let income = 0, salaryIncome = 0, expense = 0, restVivreExpense = 0, saved = 0;
-  const parentsDeviceId = findSavingsDeviceIdByName("Parents");
   const netByCat = {};
 
   txs.forEach(t => {
     const cat = catById(t.categoryId);
     if (!cat) return;
+    const isSavingsCat = cat.id === "epargne" || cat.id === "epargne_tf";
     netByCat[cat.id] = (netByCat[cat.id] || 0) + t.amount;
     if (t.amount >= 0) {
       income += t.amount;
@@ -622,18 +622,19 @@ function renderDashboard() {
       if (cat.id === "salaire" || cat.id === "louise_salaire") salaryIncome += t.amount;
     } else {
       expense += -t.amount;
-      // Le "Reste à vivre" ne doit pas être réduit par les opérations vers le
-      // dispositif d'épargne "Parents" : ce n'est pas une dépense, l'argent est
-      // simplement mis de côté. La case "Dépenses", elle, continue de tout compter.
-      if (!parentsDeviceId || t.savingsDeviceId !== parentsDeviceId) restVivreExpense += -t.amount;
+      // Le "Reste à vivre" ne compte pas l'argent mis de côté en épargne comme
+      // une dépense (catégorie "Épargne"/"Épargne Taxe Foncière", quel que soit
+      // le dispositif) : ce n'est pas dépensé, juste déplacé. La case
+      // "Dépenses", elle, continue d'inclure ces opérations.
+      if (!isSavingsCat) restVivreExpense += -t.amount;
     }
-    if (cat.id === "epargne" || cat.id === "epargne_tf") saved += -t.amount;
+    if (isSavingsCat) saved += -t.amount;
   });
 
   animateKpi("kpiIncome", salaryIncome, money);
   animateKpi("kpiExpense", expense, money);
   // "Reste à vivre" = Revenus (salaire, voir kpiIncome ci-dessus) − Dépenses,
-  // hors opérations vers l'épargne "Parents" (voir restVivreExpense ci-dessus).
+  // hors virements vers l'épargne (voir restVivreExpense ci-dessus).
   animateKpi("kpiRemaining", salaryIncome - restVivreExpense, moneyRemaining);
   document.getElementById("kpiRemainingCard").classList.toggle("is-negative", (salaryIncome - restVivreExpense) < 0);
 
@@ -917,17 +918,6 @@ function deviceLabel(deviceKey) {
   if (deviceKey === "doca") return "DOCA";
   const d = (state.savingsDevices || []).find(dv => dv.id === deviceKey);
   return d ? d.name : null;
-}
-
-// Retrouve l'identifiant d'un dispositif d'épargne à partir de son nom (utilisé
-// pour exclure les opérations vers un dispositif donné, ex. "Parents", du calcul
-// du "Reste à vivre"). Insensible à la casse/aux espaces.
-function findSavingsDeviceIdByName(name) {
-  const target = name.trim().toLowerCase();
-  const builtIn = ["la", "vie", "doca"].find(k => (deviceLabel(k) || "").toLowerCase() === target);
-  if (builtIn) return builtIn;
-  const custom = (state.savingsDevices || []).find(dv => (dv.name || "").trim().toLowerCase() === target);
-  return custom ? custom.id : null;
 }
 
 let editingTxId = null;
