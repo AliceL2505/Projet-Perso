@@ -2851,8 +2851,12 @@ function computeMonthlyTrackingGrandTotal() {
   const years = [...new Set(state.transactions.map(t => t.date.slice(0, 4)))].sort();
   if (!years.length) return 0;
   const latestYear = years[years.length - 1];
+  // Continuité d'une année sur l'autre : le solde de janvier reprend celui de
+  // décembre. On cumule donc depuis le début du suivi (2026) plutôt que de
+  // repartir de zéro à chaque nouvelle année.
+  const startYear = String(Math.min(Number(latestYear), 2026));
   return state.transactions
-    .filter(t => t.date.startsWith(latestYear + "-"))
+    .filter(t => t.date.slice(0, 4) >= startYear)
     .reduce((s, t) => s + t.amount, 0);
 }
 
